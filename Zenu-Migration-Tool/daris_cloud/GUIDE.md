@@ -288,6 +288,39 @@ identifier are merged. It doesn't change the CSV import or any other tool.
   start date, an offer without a price) and links to them are dropped. Every case is in the check report.
 - The file is checked against the schema before export (Schema check PASS / errors). Export JSON saves
   import_<client>_<office id>.json; Export check report saves the issues as CSV.
+- Schema version: the 2026-11-27 proposal. Every record's source id is external_identifier; contact
+  addresses are mailing_address_* and the unsubscribe keys are is_unsubscribed_from_marketing /
+  unsubscribed_from_marketing_date; listings use living_area_m2. property_vendor_price goes to
+  appraisal.price as text (as given), property_estimated_commission to
+  appraisal.estimated_commission_percentage (a % sign is removed) and property_last_rent_pw to
+  prospect.last_weekly_rent (0 is left empty: no rent). Criteria title types are no longer imported. Criteria land sizes are rounded
+  down and living areas rounded up to whole numbers (listed). A new Sold / Settled listing's contract also
+  gets that status. Files exported before this change use the old key names: convert them again.
+- REA matching (Agentbox, optional, on the JSON Import tab; the Migration panel shows it): use the REA
+  Matching tab's result or load the saved "REA Feed - <client> - Matching Results" workbook (Matched_By
+  SourceID + Sold to Settled; a Contact ID sheet is used too), and optionally a Contact ID map
+  (source_contact_id -> contact_id) and a default staff name (failure report).
+  - A property_identifier with no Appr_ / Pr_ prefix is an old Agentbox listing id: matched -> the listing
+    is an update of the Zenu listing (REA ID), so vendors, buyers, listing notes and activity attach to it.
+    Not matched -> the listing, its vendor / buyer links and its notes are left out (listed).
+  - Sold to Settled: the matched listing's contract gets the old settled date (rows with no date are listed).
+    An update can't set the listing status, so whether Zenu moves it to Settled is for the Zenu devs to confirm.
+  - Contact ID map: a contact in it is used by its imported Zenu id; a contact not in it (not imported) isn't
+    created again. The rules: listing notes need the listing; tasks need the contact or the listing;
+    vendors / buyers, inspections and offers need both; enquiries need the contact; otherwise the row is left
+    out and listed. Enquiries, inspections and offers with no team member get the default staff name.
+  - Solicitors can't be set on an existing listing by an update: listed.
+  - Sold prices on matched (existing) listings are included as contract.sold_price, pending the Zenu schema
+    update (the proposal doesn't accept it on an update yet; DARVIS's schema check allows it and lists each one).
+  - CRM Preview marks these listings REA and has a "Matched via REA" filter.
+  - Or apply it to an exported import.json: in the REA matching box, Load an exported import.json (from
+    Migration or this tab), load the matching results (they may have changed since), set the default staff,
+    and press Apply to the loaded JSON. Matched listings become updates of the Zenu listing (REA ID) with only
+    what an update can carry (vendors, notes, appraisal motivation, contract dates / commission / buyers /
+    sale team, and the sold price pending the schema update; the rest is listed as left out); unmatched ones are left out with their links; Sold to
+    Settled adds the settled date; tasks, enquiries, inspections and offers follow the listing and the rules
+    decide what stays. Contacts keep their ids (projected ids for new contacts). Files written before the
+    2026-11-27 schema are renamed to the new keys. The result is saved as <name>_rea.json.
 - Import Prep removes the | character, so extra emails, phones and multiple notes in one cell are joined.
   When they matter, convert the file from before Import Prep (the columns are matched by name).
 - From a migration job: on a finished job in the Migration tab, press Convert to JSON import. It lists the

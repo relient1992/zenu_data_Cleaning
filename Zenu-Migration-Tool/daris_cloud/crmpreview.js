@@ -15,6 +15,7 @@
     if (m[4] !== undefined) { const h = +m[4]; t += ` ${h % 12 || 12}:${m[5]}${h < 12 ? "am" : "pm"}`; }
     return t;
   }
+  const ext = (r) => (r ? r.external_identifier ?? ext(r) ?? "" : "");
   const money = (n) => (typeof n === "number" ? "$" + n.toLocaleString("en-AU", { maximumFractionDigits: 2 }) : "");
   /** "Daryl Roallos" -> "D.Roa", as the CRM signs activity */
   const staffShort = (s) => { const p = String(s || "").trim().split(/\s+/); return p.length > 1 ? `${p[0][0]}.${p[p.length - 1].slice(0, 3)}` : String(s || ""); };
@@ -60,14 +61,14 @@
     const r = c.rec;
     if (r.is_company && r.company_name) return r.company_name;
     const n = [r.first_name, r.last_name].filter(has).join(" ");
-    return n || r.company_name || (c.kind === "update" ? `Contact #${r.contact_id}` : r.identifier);
+    return n || r.company_name || (c.kind === "update" ? `Contact #${r.contact_id}` : ext(r));
   }
   function listingAddress(X, id, short) {
     const l = X.L.get(String(id));
     if (!l) return `Existing listing #${id}`;
     const r = l.rec;
     const street = [r.unit_number ? `${r.unit_number}/${r.street_number || ""}` : r.street_number, r.street_name].filter(has).join(" ");
-    if (!street && !r.suburb) return l.kind === "update" ? `Listing #${r.listing_id} (${r.identifier})` : r.identifier;
+    if (!street && !r.suburb) return l.kind === "update" ? `Listing #${r.listing_id} (${ext(r)})` : ext(r);
     if (short) return [street, r.suburb].filter(has).join(", ");
     return [street, r.suburb, [r.state, r.post_code].filter(has).join(" ")].filter(has).join(", ");
   }
@@ -88,8 +89,8 @@
     const card = (title, body, extra = "") => `<section class="sim-card"><div class="sim-card-h"><span>${title}</span>${extra}</div><div class="sim-card-b">${body}</div></section>`;
     const updBanner = (x, what) => x.kind === "update" ? `<div class="sim-upd"><strong>Update</strong> to an existing Zenu ${what} (#${esc(x.rec[what === "contact" ? "contact_id" : "listing_id"])}). Only the values shown are sent; anything shown as -- stays as it is in Zenu. Lists (notes, tags, vendors…) are added to.</div>` : "";
 
-    function load(doc, label) {
-      S.doc = doc; S.X = buildIndex(doc); S.label = label || ""; S.q = ""; S.page = 0;
+    function load(doc, label, extra) {
+      S.doc = doc; S.X = buildIndex(doc); S.label = label || ""; S.rea = (extra && extra.reaIds) || null; S.q = ""; S.page = 0;
       S.list = S.X.contacts.length ? "contacts" : "listings";
       const first = S.list === "contacts" ? S.X.contacts[0] : S.X.listings[0];
       S.view = first ? { type: S.list === "contacts" ? "contact" : "listing", id: first.id, tab: "details" } : null;
@@ -105,14 +106,14 @@
       contacts: [["all", "All contacts", () => true], ["create", "New", (x) => x.kind === "create"], ["update", "Updates", (x) => x.kind === "update"],
         ["linked", "Linked to listings or people", (x) => linked(x)], ["alone", "Not linked to anything", (x) => !linked(x)]],
       listings: [["all", "All listings", () => true], ["create", "New", (x) => x.kind === "create"], ["update", "Updates", (x) => x.kind === "update"],
-        ["noaddr", "New with no address", noAddr], ["contract", "With a contract", (x) => !!x.rec.contract], ["vendors", "With vendors", (x) => has(x.rec.vendor_contact_ids)]],
+        ["noaddr", "New with no address", noAddr], ["rea", "Matched via REA", (x) => !!S.rea && S.rea.has(Number(x.rec.listing_id))], ["contract", "With a contract", (x) => !!x.rec.contract], ["vendors", "With vendors", (x) => has(x.rec.vendor_contact_ids)]],
     };
     function railHtml() {
       const X = S.X, q = S.q.trim().toLowerCase();
       const all = S.list === "contacts" ? X.contacts : X.listings;
       const name = (x) => (S.list === "contacts" ? contactName(X, x.id) : listingAddress(X, x.id));
       const keep = SHOW[S.list].find((o) => o[0] === S.show) || SHOW[S.list][0];
-      const hits = all.filter((x) => keep[2](x) && (!q || `${name(x)} ${x.rec.identifier} ${x.id} ${x.rec.email || ""} ${x.rec.mobile_phone || ""}`.toLowerCase().includes(q)));
+      const hits = all.filter((x) => keep[2](x) && (!q || `${name(x)} ${ext(x.rec)} ${x.id} ${x.rec.email || ""} ${x.rec.mobile_phone || ""}`.toLowerCase().includes(q)));
       const per = 60, pages = Math.max(1, Math.ceil(hits.length / per));
       S.page = Math.min(S.page, pages - 1);
       const shown = hits.slice(S.page * per, (S.page + 1) * per);
@@ -122,7 +123,7 @@
           <select class="sim-find" id="simShow" aria-label="Show">${SHOW[S.list].map(([k, label, f]) => `<option value="${k}"${S.show === k ? " selected" : ""}>${label} (${all.filter(f).length.toLocaleString()})</option>`).join("")}</select>
           <input type="search" class="sim-find" id="simFind" placeholder="Name, address, identifier, email…" value="${esc(S.q)}" aria-label="Find a record"></div>
         <div class="sim-rail-list">${shown.map((x) => `<button type="button" class="sim-rec${(S.view && S.view.type === (S.list === "contacts" ? "contact" : "listing") && cur === x.id) ? " on" : ""}" data-sim-go="${S.list === "contacts" ? "contact" : "listing"}:${esc(x.id)}">
-            <span class="sim-rec-n">${esc(name(x))}</span><span class="sim-rec-m">${x.kind === "update" ? `<i class="sim-tag upd">UPDATE</i>` : `<i class="sim-tag new">NEW</i>`}${esc(x.rec.identifier)}${S.list === "listings" && x.rec.status ? ` · ${esc(x.rec.status)}` : ""}</span></button>`).join("") || `<p class="sim-none">No match.</p>`}</div>
+            <span class="sim-rec-n">${esc(name(x))}</span><span class="sim-rec-m">${S.rea && S.list === "listings" && S.rea.has(Number(x.rec.listing_id)) ? `<i class="sim-tag rea">REA</i>` : x.kind === "update" ? `<i class="sim-tag upd">UPDATE</i>` : `<i class="sim-tag new">NEW</i>`}${esc(ext(x.rec))}${S.list === "listings" && x.rec.status ? ` · ${esc(x.rec.status)}` : ""}</span></button>`).join("") || `<p class="sim-none">No match.</p>`}</div>
         <div class="sim-rail-f"><span>${hits.length.toLocaleString()} record${hits.length === 1 ? "" : "s"}</span>
           <span><button type="button" data-sim-page="-1"${S.page ? "" : " disabled"}>Prev</button> ${S.page + 1}/${pages} <button type="button" data-sim-page="1"${S.page < pages - 1 ? "" : " disabled"}>Next</button></span></div>`;
     }
@@ -171,21 +172,23 @@
       if (tab === "activity") return head + contactSnapshot(x) + `</div>`;
       const pref = [["Text", r.allows_text], ["Email", r.allows_email], ["Phone", r.allows_phone], ["Letter", r.allows_letter]];
       const prefTxt = pref.some(([, v]) => v !== undefined) ? pref.filter(([, v]) => v === true).map(([k]) => k).join(", ") + (pref.some(([, v]) => v === false) ? ` (not: ${pref.filter(([, v]) => v === false).map(([k]) => k).join(", ")})` : "") : "";
-      const addr = [r.address_line_1, r.address_line_2, [r.suburb, r.state, r.post_code].filter(has).join(" "), r.country].filter(has);
+      const ma = (k) => r["mailing_address_" + k] ?? r[k === "line_1" ? "address_line_1" : k === "line_2" ? "address_line_2" : k];
+      const addr = [ma("line_1"), ma("line_2"), [ma("suburb"), ma("state"), ma("post_code")].filter(has).join(" "), ma("country")].filter(has);
+      const unsub = r.is_unsubscribed_from_marketing ?? r.is_unsubscribed, unsubDate = r.unsubscribed_from_marketing_date ?? r.unsubscribed_date;
       const details = `<div class="sim-chiprow"><span class="sim-namechip">${esc(name.toUpperCase())}</span>${r.title ? `<span class="sim-small">${esc(r.title)}</span>` : ""}</div>${S.keys ? `<div class="sim-keyline">${K(`${p}.title / first_name / last_name / company_name`)}</div>` : ""}
-          ${row("Identifier", r.identifier, `${p}.identifier`)}
+          ${row("External identifier", ext(r), `${p}.external_identifier`)}
           ${row("Mobile", r.mobile_phone, `${p}.mobile_phone`)}${row("Email", r.email, `${p}.email`)}
           ${row("Work Ph", r.work_phone, `${p}.work_phone`)}${row("Home Ph", r.home_phone, `${p}.home_phone`)}${has(r.fax) ? row("Fax", r.fax, `${p}.fax`) : ""}
           ${has(r.extra_emails) ? row("Other emails", r.extra_emails, `${p}.extra_emails`) : ""}
           ${phones.length ? rowHtml("Other phones", phones.map((ph) => `${esc(ph.number)} <small>(${esc(ph.label)})</small>`).join("<br>"), `${p}.extra_phones`) : ""}
           <hr>${rowHtml("Rating", has(r.rating) ? `<span class="sim-rate ${esc(String(r.rating).toLowerCase())}">${esc(r.rating)}</span>` : "", `${p}.rating`)}
-          <hr>${rowHtml("Mailing Address", addr.map(esc).join("<br>"), `${p}.address_line_1 … post_code`)}${has(r.town_city) ? row("Town / city", r.town_city, `${p}.town_city`) : ""}
+          <hr>${rowHtml("Mailing Address", addr.map(esc).join("<br>"), `${p}.mailing_address_line_1 … mailing_address_post_code`)}${has(ma("town_city")) ? row("Town / city", ma("town_city"), `${p}.mailing_address_town_city`) : ""}
           <hr>${row("Contact Type", r.types, `${p}.types`)}${row("Contact Tags", r.tags, `${p}.tags`)}
           ${has(r.company_contact_id) ? rowHtml("Company", cLink(r.company_contact_id), `${p}.company_contact_id`) : ""}${has(r.company_position) ? row("Position", r.company_position, `${p}.company_position`) : ""}
           ${(X.members.get(x.id) || []).length ? rowHtml("People", X.members.get(x.id).map((m) => cLink(m.id)).join("<br>"), `contacts.*.company_contact_id = ${x.id}`) : ""}
           <hr>${row("Enquiry Source", r.source, `${p}.source`)}${row("Name on letters", r.name_on_letters, `${p}.name_on_letters`)}${has(r.legal_name) ? row("Legal name", r.legal_name, `${p}.legal_name`) : ""}
           <hr>${row("Preferences", prefTxt, `${p}.allows_text / allows_email / allows_phone / allows_letter`)}
-          ${rowHtml("E-Marketing", r.is_unsubscribed === true ? `Unsubscribed${r.unsubscribed_date ? ` ${esc(day(r.unsubscribed_date))}` : ""}` : r.is_unsubscribed === false ? "Subscribed" : "", `${p}.is_unsubscribed`)}
+          ${rowHtml("E-Marketing", unsub === true ? `Unsubscribed${unsubDate ? ` ${esc(day(unsubDate))}` : " (today, on import)"}` : unsub === false ? "Subscribed" : "", `${p}.is_unsubscribed_from_marketing`)}
           ${row("Subscriptions", has(r.subscription_ids) ? r.subscription_ids.map((s) => `List #${s}`) : "", `${p}.subscription_ids`)}
           <hr>${row("Staff", r.primary_staff_name, `${p}.primary_staff_name`)}${row("Other staff", r.secondary_staff_names, `${p}.secondary_staff_names`)}
           ${row("Created", r.created_date, `${p}.created_date`, day)}${row("Last contacted", r.last_contacted_date, `${p}.last_contacted_date`, day)}`;
@@ -222,7 +225,7 @@
       const head = `<div class="sim-top"><span class="sim-search">Search</span></div>
         <div class="sim-lhead"><button type="button" class="sim-back" data-sim-back aria-label="Back">←</button><span class="sim-muted">Listings /</span> <span>${esc(addr)}</span>
           <span class="sim-ltabs"><button type="button" data-sim-tab="details" aria-pressed="${tab === "details"}">Details</button><button type="button" data-sim-tab="docs" aria-pressed="${tab === "docs"}">Image/Docs</button><button type="button" data-sim-tab="activity" aria-pressed="${tab === "activity"}">Activity</button></span></div>
-        <div class="sim-body">${updBanner(x, "listing")}${x.kind === "create" && !r.street_name && !r.suburb ? `<div class="sim-upd bad"><strong>No address.</strong> This listing only appears in vendor, buyer, note or activity rows, so it would be created with just its identifier (${esc(r.identifier)}). Check that its appraisal / prospect / listing row is in the files, or that it should be an existing Zenu listing (zenu_property_id).</div>` : ""}`;
+        <div class="sim-body">${S.rea && S.rea.has(Number(r.listing_id)) ? `<div class="sim-upd rea"><strong>Matched via REA.</strong> Old listing ${esc(ext(r))} = Zenu listing #${esc(r.listing_id)} (REA ID): its vendors, buyers, notes and activity are attached to that listing.</div>` : updBanner(x, "listing")}${x.kind === "create" && !r.street_name && !r.suburb ? `<div class="sim-upd bad"><strong>No address.</strong> This listing only appears in vendor, buyer, note or activity rows, so it would be created with just its identifier (${esc(ext(r))}). Check that its appraisal / prospect / listing row is in the files, or that it should be an existing Zenu listing (zenu_property_id).</div>` : ""}`;
       if (tab === "docs") return head + `<div class="sim-card sim-pad">Images and documents aren't part of the JSON import.</div></div>`;
       if (tab === "activity") return head + listingSnapshot(x) + `</div>`;
       const cars = [["G", r.garages], ["C", r.carports], ["O", r.open_parking_spaces]].filter(([, v]) => has(v));
@@ -235,16 +238,16 @@
       const summary = card("Summary", `${row("Team", r.lister_staff_names, `${p}.lister_staff_names`)}<hr>
           ${row("Bedrooms", r.bedrooms, `${p}.bedrooms`)}${row("Bathrooms", r.bathrooms, `${p}.bathrooms`)}${has(r.toilets) ? row("Toilets", r.toilets, `${p}.toilets`) : ""}
           ${rowHtml("Car Spaces", cars.length ? `${carTotal} <small>(${cars.map(([k, v]) => `${{ G: "garage", C: "carport", O: "open" }[k]} ${v}`).join(", ")})</small>` : "", `${p}.garages / carports / open_parking_spaces`)}
-          ${row("Land", has(r.land_size) ? `${r.land_size} ${r.land_size_unit || "sqm"}` : "", `${p}.land_size + land_size_unit`)}${has(r.living_area) ? row("Living area", `${r.living_area} sqm`, `${p}.living_area`) : ""}<hr>
+          ${row("Land", has(r.land_size) ? `${r.land_size} ${r.land_size_unit || "sqm"}` : "", `${p}.land_size + land_size_unit`)}${has(r.living_area_m2 ?? r.living_area) ? row("Living area", `${r.living_area_m2 ?? r.living_area} sqm`, `${p}.living_area_m2`) : ""}<hr>
           ${row("Method", r.sale_method, `${p}.sale_method`)}${row("Category", r.category, `${p}.category`)}${row("Property Type", r.property_type, `${p}.property_type`)}
           ${has(r.year_built) ? row("Year built", r.year_built, `${p}.year_built`) : ""}${has(r.building_name) ? row("Building", r.building_name, `${p}.building_name`) : ""}<hr>
           ${row("Search Price", r.search_price, `${p}.search_price`, money)}${has(r.weekly_rent) ? row("Rent per week", r.weekly_rent, `${p}.weekly_rent`, money) : ""}
           ${has(r.is_owner_occupied) ? row("Owner occupied", r.is_owner_occupied ? "Yes" : "No", `${p}.is_owner_occupied`) : ""}
           ${[["Council", "council_name"], ["Zoning", "council_zoning"], ["Lot", "lot_number"], ["Title", "title_number"]].filter(([, k]) => has(r[k])).map(([l, k]) => row(l, r[k], `${p}.${k}`)).join("")}
-          ${row("Identifier", r.identifier, `${p}.identifier`)}${has(r.modified_date) ? row("Modified", r.modified_date, `${p}.modified_date`, day) : ""}`);
+          ${row("External identifier", ext(r), `${p}.external_identifier`)}${has(r.modified_date) ? row("Modified", r.modified_date, `${p}.modified_date`, day) : ""}`);
       const ap = r.appraisal, pr = r.prospect;
-      const stage = ap ? card("Appraisal", `${row("Date", ap.date, `${p}.appraisal.date`, day)}${row("Source", ap.source, `${p}.appraisal.source`)}${row("Motivation", ap.motivation, `${p}.appraisal.motivation`)}${row("Price", ap.price, `${p}.appraisal.price`, money)}${row("Staff", ap.staff_name, `${p}.appraisal.staff_name`)}`)
-        : pr ? card("Prospect", `${row("Pipeline rating", pr.pipeline_rating, `${p}.prospect.pipeline_rating`)}${row("Current price", pr.current_price, `${p}.prospect.current_price`, money)}${row("Last listed", pr.last_listed_date, `${p}.prospect.last_listed_date`, day)}${row("Last listed price", pr.last_listed_price, `${p}.prospect.last_listed_price`, money)}${row("Last listed agency", pr.last_listed_agency, `${p}.prospect.last_listed_agency`)}${row("Last listed agent", pr.last_listed_agent, `${p}.prospect.last_listed_agent`)}${row("Last sold", pr.last_sold_date, `${p}.prospect.last_sold_date`, day)}${row("Last sold price", pr.last_sold_price, `${p}.prospect.last_sold_price`, money)}`) : "";
+      const stage = ap ? card("Appraisal", `${row("Date", ap.date, `${p}.appraisal.date`, day)}${row("Source", ap.source, `${p}.appraisal.source`)}${row("Motivation", ap.motivation, `${p}.appraisal.motivation`)}${row("Price", ap.price, `${p}.appraisal.price`, (v) => (typeof v === "number" ? money(v) : v))}${row("Est. commission", ap.estimated_commission_percentage, `${p}.appraisal.estimated_commission_percentage`, (v) => `${v}%`)}${row("Staff", ap.staff_name, `${p}.appraisal.staff_name`)}`)
+        : pr ? card("Prospect", `${row("Pipeline rating", pr.pipeline_rating, `${p}.prospect.pipeline_rating`)}${row("Current price", pr.current_price, `${p}.prospect.current_price`, money)}${row("Last listed", pr.last_listed_date, `${p}.prospect.last_listed_date`, day)}${row("Last listed price", pr.last_listed_price, `${p}.prospect.last_listed_price`, money)}${row("Last listed agency", pr.last_listed_agency, `${p}.prospect.last_listed_agency`)}${row("Last listed agent", pr.last_listed_agent, `${p}.prospect.last_listed_agent`)}${row("Last sold", pr.last_sold_date, `${p}.prospect.last_sold_date`, day)}${row("Last sold price", pr.last_sold_price, `${p}.prospect.last_sold_price`, money)}${row("Last leased agency", pr.last_leased_agency, `${p}.prospect.last_leased_agency`)}${row("Last rent / week", pr.last_weekly_rent, `${p}.prospect.last_weekly_rent`, money)}`) : "";
       const acts = X.actL.get(x.id) || [];
       const offers = acts.filter((a) => a.type === "Offer");
       const offerCard = card(`Offers - ${offers.length}`, offers.map((a) => `<div class="sim-act"><span class="sim-act-i">$</span><div class="sim-act-t"><div class="sim-act-top"><b>Offer</b><span>${esc(day(a.r.created_date) || "No date")}${a.r.staff_name ? ` - ${esc(staffShort(a.r.staff_name))}` : ""}</span></div>Contact - ${cLink(a.r.contact_id)}<br>Amount - ${esc(money(a.r.price))}${a.r.terms ? `<br>Terms - ${esc(a.r.terms)}` : ""}${K(a.path)}</div></div>`).join("") || `<p class="sim-none">No offers in this file.</p>`);

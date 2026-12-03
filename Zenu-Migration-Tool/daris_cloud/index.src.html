@@ -190,6 +190,8 @@ tr.gap td { text-align: center; color: var(--faint); font-size: 10.5px; letter-s
 .err { color: var(--alert); font-size: 13px; margin: 8px 0 0; }
 
 /* json import + mapping */
+.ji-rea { margin-top: 14px; padding: 12px; border: 1px dashed var(--line); background: var(--deck); }
+.ji-jsonin { margin: 0 0 12px; padding: 10px 0 0; border-top: 1px solid var(--line); }
 .ji-pre { margin: 0 0 16px; padding: 12px; max-height: 380px; overflow: auto; border: 1px solid var(--line); background: var(--deck); font: 400 11.5px/1.45 var(--mono); color: var(--ink); white-space: pre; }
 .ji-filters { display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-end; }
 .ji-filters .btn[aria-pressed="true"] { border-color: var(--holo); color: var(--holo); background: var(--holo-soft); }
@@ -222,7 +224,8 @@ td.wrap { white-space: normal; min-width: 16rem; max-width: 40rem; }
 .sim-rec-n { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sim-rec-m { display: block; font-size: 11px; color: var(--s-mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sim-tag { font-style: normal; font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 3px; margin-right: 6px; letter-spacing: .04em; }
-.sim-tag.new { background: #E3F5E9; color: #23824A; } .sim-tag.upd { background: #FFF1DC; color: #A0620A; }
+.sim-tag.new { background: #E3F5E9; color: #23824A; } .sim-tag.rea { background: #E6EEFB; color: #2A5DB0; }
+.sim-upd.rea { background: #EAF1FC; border-color: #BFD3F2; color: #1F3F73; } .sim-tag.upd { background: #FFF1DC; color: #A0620A; }
 .sim-rail-f { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--s-line); font-size: 11px; color: var(--s-mut); }
 .sim-rail-f button, .sim-pager button { border: 0; background: none; color: var(--s-blue); font: 600 11px/1 inherit; cursor: pointer; padding: 4px; }
 .sim-rail-f button:disabled, .sim-pager button:disabled { color: #C5CCD3; cursor: default; }
@@ -672,7 +675,7 @@ td.wrap { white-space: normal; min-width: 16rem; max-width: 40rem; }
     <section class="view" id="view-json-import" role="tabpanel" aria-labelledby="tab-json-import" hidden>
       <section class="panel">
         <div class="panel-head"><span class="label">JSON Import</span><span class="code">IMPORT CSV → IMPORT.JSON · LINKED BY ID · SCHEMA CHECKED</span></div>
-        <div class="say"><p>Turns the Zenu import CSVs (the template Import Prep writes) into one <strong>import.json</strong> for the office, as the import-schema proposal describes. Each row is split into contact, listing, task, enquiry, inspection and offer records, rows with the same identifier are merged, and the records are linked by id: vendors and buyers, partners, companies and solicitors. A Zenu id makes it an update; anything else gets a projected id.</p>
+        <div class="say"><p>Turns the Zenu import CSVs (the template Import Prep writes) into one <strong>import.json</strong> for the office, as the import-schema proposal (2026-11-27) describes. Each row is split into contact, listing, task, enquiry, inspection and offer records, rows with the same identifier are merged, and the records are linked by id: vendors and buyers, partners, companies and solicitors. A Zenu id makes it an update; anything else gets a projected id.</p>
           <p>The file is checked against the schema before you export it. This doesn't change the CSV import or any other tool. See <strong>JSON Mapping</strong> for where each CSV column goes.</p></div>
         <label class="drop" id="jiDrop"><strong>Import CSV files for one office</strong><span class="code">CSV · XLSX · ZIP · SEVERAL FILES OK</span><span class="picked" id="jiNames"></span><input id="jiFiles" type="file" accept=".csv,.xlsx,.xls,.zip" multiple></label>
         <div class="runbar">
@@ -681,6 +684,28 @@ td.wrap { white-space: normal; min-width: 16rem; max-width: 40rem; }
           <button class="btn tiny" id="jiExample" type="button">Load example</button>
           <button class="btn tiny danger" id="jiReset" type="button" title="Remove the files and the result">Start new</button>
           <div class="grow"><button class="btn primary" id="jiRun" type="button" disabled>Convert to JSON</button></div>
+        </div>
+        <div class="ji-rea" id="jiRea">
+          <div class="panel-head" style="margin-bottom:8px"><span class="label">REA matching</span><span class="code">AGENTBOX · OPTIONAL</span></div>
+          <p class="small" style="margin:0 0 8px">Property ids with no <span class="mono">Appr_</span> / <span class="mono">Pr_</span> are the old listings: with the REA matching they link to the matched Zenu listing (REA ID), and Sold to Settled adds the settled date. With a Contact ID map, contacts are used by their imported Zenu id and the rows follow the import rules: listing notes need the listing; tasks need the contact or the listing; vendors, buyers, inspections and offers need both; enquiries need the contact. Ids not matched are left out and listed.</p>
+          <div class="row-btns" style="margin:0 0 8px">
+            <button class="btn tiny" id="jiReaTab" type="button">Use the REA Matching tab result</button>
+            <label class="btn tiny" style="cursor:pointer">Load matching results (.xlsx)<input id="jiReaFile" type="file" accept=".xlsx,.xls" hidden></label>
+            <label class="btn tiny" style="cursor:pointer">Load Contact ID map<input id="jiCidFile" type="file" accept=".csv,.xlsx,.xls" hidden></label>
+            <button class="btn tiny danger" id="jiReaClear" type="button" hidden>Remove</button>
+          </div>
+          <p class="small" id="jiReaInfo" style="margin:0 0 10px">Not used. The conversion works as before.</p>
+          <div class="ji-jsonin">
+            <span class="code">OR APPLY IT TO AN EXPORTED IMPORT.JSON</span>
+            <p class="small" style="margin:4px 0 8px">Load the .json you already exported (from Migration or this tab) and the matching results above, then apply: matched listings become updates of the Zenu listing (REA ID), unmatched ones are left out with their links, Sold to Settled adds the settled date, and the rules above decide which tasks, enquiries, inspections and offers stay. Contacts keep their ids (projected ids for new contacts). Older DARVIS files are renamed to the new keys.</p>
+            <div class="row-btns" style="margin:0">
+              <label class="btn tiny" style="cursor:pointer">Load an exported import.json<input id="jiJsonFile" type="file" accept=".json,application/json" hidden></label>
+              <button class="btn primary tiny" id="jiApply" type="button" disabled>Apply to the loaded JSON</button>
+            </div>
+            <p class="small" id="jiJsonInfo" style="margin:6px 0 0">No JSON loaded.</p>
+          </div>
+          <div class="field"><label class="code" for="jiStaff">DEFAULT STAFF (FAILURE REPORT)</label><input type="text" id="jiStaff" maxlength="80" placeholder="First Last" autocomplete="off" style="width:14rem">
+            <span class="small" style="margin:4px 0 0;display:block">For enquiries, inspections and offers with no team member.</span></div>
         </div>
         <p class="err" id="jiErr" hidden></p>
       </section>
@@ -691,7 +716,7 @@ td.wrap { white-space: normal; min-width: 16rem; max-width: 40rem; }
     <section class="view" id="view-json-map" role="tabpanel" aria-labelledby="tab-json-map" hidden>
       <section class="panel">
         <div class="panel-head"><span class="label">CSV → JSON mapping</span><span class="code" id="jmCount">CSV COLUMNS</span></div>
-        <div class="say"><p>Where each column of the Zenu CSV import template goes in the JSON import (import.schema.json, version 1), from the proposal's CSV mapping guide, plus how DARVIS fills the gaps the guide leaves open. Reference only.</p></div>
+        <div class="say"><p>Where each column of the Zenu CSV import template goes in the JSON import (import.schema.json version 1, the 2026-11-27 proposal), from the proposal's CSV mapping guide, plus how DARVIS fills the gaps the guide leaves open. Reference only.</p></div>
         <div class="runbar" style="margin-top:0;padding-top:0;border-top:0;margin-bottom:12px">
           <div class="field"><label class="code" for="jmFind">SEARCH</label><input type="search" id="jmFind" placeholder="column, key or note"></div>
           <div class="ji-filters" id="jmRecs"></div>
@@ -1598,7 +1623,8 @@ function jiLoadExample() {
   JI.result = null; $("jiResult").hidden = true;
   jiRenderFiles(); jiReady(); jiMsg("");
 }
-function resetJsonImport() {
+function resetJsonImport(keepRea) {
+  if (!keepRea) { JI.rea = null; JI.cids = null; JI.jsonIn = null; $("jiStaff").value = ""; if (typeof jiReaRender === "function") { jiReaRender(); jiJsonRender(); } }
   JI.files = []; JI.result = null; JI.job = null; JI.savedFolder = "";
   $("jiFiles").value = ""; $("jiOffice").value = ""; $("jiClient").value = "";
   jiRenderFiles(); jiReady(); jiMsg("");
@@ -1632,7 +1658,8 @@ function runJsonImport() {
   if (!JX) throw new Error("The JSON import module didn't load. Reload DARVIS.");
   if (!JI.files.length) throw new Error("Load the import CSV files first.");
   jiMsg("");
-  const res = JX.convert(JI.files, { officeId: $("jiOffice").value, postcodeSuburbs: jiPostcodes(), splitAddress: S.splitter ? jiSplitAddress : null });
+  const res = JX.convert(JI.files, { officeId: $("jiOffice").value, postcodeSuburbs: jiPostcodes(), splitAddress: S.splitter ? jiSplitAddress : null,
+    rea: jiReaOpts(), defaultStaff: $("jiStaff").value.trim() });
   res.client = $("jiClient").value.trim();
   res.filename = `import_${slug(res.client || "office")}_${res.doc.office_id}.json`;
   res.text = JSON.stringify(res.doc, null, 2);
@@ -1654,6 +1681,7 @@ function jiRenderResult() {
   const size = new Blob([r.text]).size;
   $("jiResult").hidden = false;
   $("jiResult").innerHTML = `<div class="panel-head"><span class="label">JSON import ready</span><span class="code">OFFICE ${esc(d.office_id)} · ${fmt(r.stats.rows)} ROWS · ${(size / 1048576).toFixed(size > 1048576 ? 1 : 2)} MB · ${r.ms} MS</span></div>
+    ${r.fromJson ? `<p class="small" style="margin:0 0 12px">From the loaded <strong>${esc(r.fromJson)}</strong>, with the REA matching rules applied. Contacts keep their ids.</p>` : ""}
     ${JI.job ? `<p class="small" style="margin:0 0 12px">From migration job <strong>${esc(JI.job.job)}</strong>${JI.job.client ? ` (${esc(JI.job.client)})` : ""}, ${JI.job.source === "changed" ? "the <em>With changes</em> copies" : "the original output files"}.${r.stats.statusFromFile ? ` ${fmt(r.stats.statusFromFile)} listing${r.stats.statusFromFile === 1 ? "" : "s"} with no timeline status took the status of ${r.stats.statusFromFile === 1 ? "its" : "their"} workbook.` : ""}</p>` : ""}
     <div class="tiles">
       ${tile("New contacts", fmt(c.contactsCreate), "hot")}${tile("Contact updates", fmt(c.contactsUpdate))}
@@ -1661,6 +1689,7 @@ function jiRenderResult() {
       ${tile("Tasks · enquiries", `${fmt(c.tasks)} · ${fmt(c.enquiries)}`)}${tile("Inspections · offers", `${fmt(c.inspections)} · ${fmt(c.offers)}`)}
       ${tile("Vendor · buyer links", `${fmt(l.vendors)} · ${fmt(l.buyers)}`)}${tile("Schema check", ck.ok ? "PASS" : `${fmt(ck.total)} ERR`, ck.ok ? "" : "warn")}
     </div>
+    ${r.stats.rea ? `<p class="small" style="margin:-6px 0 10px"><strong>REA matching:</strong> ${fmt(r.stats.rea.matched)} old listing${r.stats.rea.matched === 1 ? "" : "s"} linked to the matched Zenu listing (REA ID)${r.stats.rea.settled ? `, ${fmt(r.stats.rea.settled)} sold → settled` : ""}${r.stats.rea.settledNoDate ? ` (${fmt(r.stats.rea.settledNoDate)} with no settled date left as they are)` : ""}, ${fmt(r.stats.rea.unmatched)} property id${r.stats.rea.unmatched === 1 ? "" : "s"} not in the REA matching left out.${(() => { const n = ((d.listings || {}).update || []).filter((x) => x.contract && x.contract.sold_price !== undefined).length; return n ? ` <span style="color:var(--arc)">${fmt(n)} sold price${n === 1 ? "" : "s"} included on matched listings, pending the Zenu schema update (sold_price on a contract update).</span>` : ""; })()}${JI.cids && !r.fromJson ? ` Contact ID map: ${fmt(r.stats.rea.contactsMapped)} contacts used by their Zenu id, ${fmt(r.stats.rea.contactsNotImported)} not imported (left out).` : ""}</p>` : ""}
     <p class="small" style="margin:-6px 0 14px">Also linked: ${fmt(l.partners)} partner${l.partners === 1 ? "" : "s"}, ${fmt(l.companies)} contact${l.companies === 1 ? "" : "s"} to ${l.companies === 1 ? "a company" : "companies"}${c.companiesCreated ? ` (${fmt(c.companiesCreated)} company contact${c.companiesCreated === 1 ? "" : "s"} created from company + person rows)` : ""}, ${fmt(l.solicitors)} solicitor${l.solicitors === 1 ? "" : "s"}. ${fmt(c.notes)} notes, ${fmt(c.criteria)} criteria.${r.stats.linkOnly ? ` ${fmt(r.stats.linkOnly)} existing record${r.stats.linkOnly === 1 ? " is" : "s are"} only linked to (nothing to update).` : ""}${r.stats.splitAddresses ? ` ${fmt(r.stats.splitAddresses)} full address${r.stats.splitAddresses === 1 ? "" : "es"} split.` : ""}</p>
     ${ck.ok ? "" : `<span class="label section-k">Schema check · first problems</span><ul class="issues">${ck.errors.slice(0, 12).map((e) => `<li><span class="sev FAIL">FAIL</span><span><strong>${esc(e.path)}</strong>${JX.errorRecord(d, e.path) ? ` (${esc(JX.errorRecord(d, e.path))})` : ""}: ${esc(e.msg)}</span></li>`).join("")}</ul>`}
     <span class="label section-k">Check report · ${r.issues.length ? `${fmt(warn)} warning${warn === 1 ? "" : "s"}` : "nothing to report"}</span>
@@ -1697,6 +1726,7 @@ function jiReportCsv() {
   rows.push([], ["Totals", "", "", ""]);
   Object.entries(r.counts).forEach(([k, v]) => rows.push(["", k, String(v), ""]));
   Object.entries(r.stats.links).forEach(([k, v]) => rows.push(["", "links: " + k, String(v), ""]));
+  if (r.stats.rea) Object.entries(r.stats.rea).filter(([k]) => k !== "zenuIds").forEach(([k, v]) => rows.push(["", "REA matching: " + k, String(v), ""]));
   return E.importPrep.toCsv(rows);
 }
 
@@ -1733,38 +1763,69 @@ async function exportJsonMap() {
 }
 
 /** Made-up rows (the proposal's sample, as CSV), for Load example */
-const EX_JI = [
-  { contact_identifier: "274bpl1n", contact_title: "Mr", contact_first_name: "George", contact_surname: "Clooney", contact_name_on_letters: "George Clooney", contact_type: "Buyer", contact_tags: "Superhero",
-    contact_email_address: "george.clooney@zenu.com.au", contact_mobile: "0420 000 000", contact_mailing_address_line1: "191 Collins Street", contact_mailing_address_suburb: "Melbourne",
-    contact_mailing_address_state: "VIC", contact_mailing_address_postcode: "3000", contact_mailing_address_country: "Australia", contact_rating: "Hot", contact_enquiry_source: "Web Enquiry",
-    contact_team_member_1: "Daryl Dixon", contact_partner_identifier: "qoiznskb", contact_partnership_type: "Wife", contact_criteria_sale_method: "Sale", contact_criteria_category: "Residential",
-    contact_criteria_property_type: "House", contact_criteria_price_from: "250000", contact_criteria_price_to: "350000", contact_criteria_bedrooms: "2", contact_criteria_bathrooms: "2",
-    contact_criteria_carspaces: "1", contact_criteria_suburbs: "Melbourne", contact_notes: "Inspected 123 Sample St and showed interest", contact_note_created_date: "01/06/2017",
-    contact_note_team_member: "Daryl Dixon", contact_sale_type: "seller", property_identifier: "tv448drb", property_unit_number: "33", property_street_number: "31-33",
-    property_street_name: "Aughtie Drive", property_suburb: "Albert Park", property_state: "VIC", property_postcode: "3206", property_country: "Australia", property_sale_method: "Sale",
-    property_category: "Residential", property_type: "Unit", property_timeline_status: "Prospect", property_bedrooms: "4", property_bathrooms: "3", property_team_member_1: "Daryl Dixon",
-    property_pipeline_rating: "A", property_last_listed_by_agency: "Real Estate Group", property_last_listed_by_agent: "John Doe",
-    task_identifier: "t7k2m9qa", task_subject: "Call George about the Aughtie Drive unit", task_notes: "Follow up after his inspection", task_status: "Active", task_date_due: "08/06/2017 09:00", task_team_member_1: "Daryl Dixon",
-    enquiry_identifier: "e4p8w1zc", enquiry_notes: "Asked for the contract of sale", enquiry_status: "Completed", enquiry_source: "realestate.com.au", enquiry_date_created: "10/05/2017 14:30", enquiry_team_member_1: "Daryl Dixon",
-    inspection_identifier: "i9d3h6vr", inspection_is_private: "True", inspection_start_date: "01/06/2017 10:00", inspection_notes: "Liked the kitchen, wants a second look", inspection_is_interested: "Yes", inspection_feedback_price: "580000", inspection_team_member_1: "Daryl Dixon" },
-  { contact_identifier: "qoiznskb", contact_title: "Mrs", contact_first_name: "Scarlett", contact_surname: "Johansson", contact_name_on_letters: "Scarlett Johansson", contact_type: "Vendor",
-    contact_email_address: "scarlett.johansson@zenu.com.au", contact_mobile: "0430 111 111", contact_rating: "Warm", contact_enquiry_source: "Referral", contact_team_member_1: "Saul Hudson", contact_sale_type: "purchaser",
-    property_identifier: "utiay9wr", property_street_number: "1", property_street_name: "Convention Centre Place", property_suburb: "Southbank", property_state: "VIC", property_postcode: "3006", property_country: "Australia",
-    property_sale_method: "Sale", property_category: "Residential", property_type: "House", property_timeline_status: "Settled", property_bedrooms: "5", property_bathrooms: "3", property_team_member_1: "Saul Hudson",
-    property_contract_date: "22/03/2017", property_unconditional_date: "30/03/2017", property_settlement_date: "01/06/2017", property_sold_price: "740000", property_sale_gross_commission: "14800",
-    property_sale_team_member: "Daryl Dixon", property_sale_team_member_role: "Seller", property_sale_team_member_recognition_percentage: "100", property_sale_team_member_recognition_amount: "2000",
-    property_notes: "Sold for a great price!", property_note_created_date: "01/06/2017", property_note_team_member: "Daryl Dixon" },
-  { contact_identifier: "rt5mq2ze", contact_first_name: "Wile", contact_surname: "Coyote", contact_is_company: "True", contact_company_name: "ACME Imports", contact_company_position: "Buyer",
-    contact_tags: "Dodgy", contact_mailing_address_line1: "110-160 Spring Street", contact_mailing_address_suburb: "East Melbourne", contact_mailing_address_state: "VIC", contact_mailing_address_postcode: "3002",
-    contact_mailing_address_country: "Australia", contact_team_member_1: "Daryl Dixon" },
-  { contact_identifier: "c6miiapp", zenu_contact_id: "1017300", contact_date_modified: "update", contact_rating: "Cold", contact_type: "Landlord", contact_tags: "High Roller, Millionaire",
-    contact_mobile: "0440 222 222", contact_mailing_address_line2: "delete", contact_notes: "Will be in the market in six months after renovations are complete", contact_note_created_date: "01/06/2017",
-    contact_note_team_member: "Saul Hudson", contact_sale_type: "seller", property_identifier: "qmakeh73", zenu_property_id: "359521", property_pipeline_rating: "A" },
-  { contact_identifier: "x277957", zenu_contact_id: "277957", property_identifier: "x359917", zenu_property_id: "359917", inspection_identifier: "i2b7n4kx", inspection_is_private: "False",
-    inspection_start_date: "29/04/2017 11:00", inspection_end_date: "29/04/2017 11:30", inspection_is_interested: "Maybe", inspection_team_member_1: "Saul Hudson" },
-  { contact_identifier: "x277957", zenu_contact_id: "277957", property_identifier: "tv448drb", offer_identifier: "o5s1j8fy", offer_price: "620000", offer_terms: "Subject to finance",
-    offer_date: "02/05/2017 16:00", offer_team_member_1: "Saul Hudson" },
-];
+const EX_JI = (() => {
+  const george = { contact_identifier: "274bpl1n", contact_title: "Mr", contact_first_name: "George", contact_surname: "Clooney", contact_name_on_letters: "George Clooney",
+    contact_legal_name: "George H. Cloonberg", contact_type: "Buyer", contact_tags: "Superhero",
+    contact_email_address: "george.clooney@zenu.com.au|george@clooney.com", contact_mobile: "0420 000 000|0420 000 001", contact_phone_work: "03 9876 5432",
+    contact_phone_home: "03 9630 1479", contact_fax: "03 9876 5431", contact_mailing_address_line1: "191 Collins Street", contact_mailing_address_suburb: "Melbourne",
+    contact_mailing_address_town_city: "CBD", contact_mailing_address_state: "VIC", contact_mailing_address_postcode: "3000", contact_mailing_address_country: "Australia",
+    contact_allow_contact_via_email: "True", contact_allow_contact_via_text: "True", contact_allow_contact_via_letter: "True", contact_allow_contact_via_phone: "True",
+    contact_subscriptions: "1,2,3", contact_rating: "Hot", contact_enquiry_source: "Web Enquiry", contact_last_contact_date: "15/05/2017", contact_date_created: "21/09/2016",
+    contact_date_modified: "29/03/2017", contact_team_member_1: "Daryl Dixon", contact_team_member_2: "Saul Hudson", contact_partner_identifier: "qoiznskb", contact_partnership_type: "Wife",
+    contact_criteria_sale_method: "Sale", contact_criteria_category: "Residential", contact_criteria_property_type: "House", contact_criteria_price_from: "250000", contact_criteria_price_to: "350000",
+    contact_criteria_bedrooms: "2", contact_criteria_bathrooms: "2", contact_criteria_carspaces: "1", contact_criteria_land_from: "700", contact_criteria_land_to: "900", contact_criteria_land_unit: "sqm",
+    contact_criteria_living_area_from: "700", contact_criteria_living_area_to: "900", contact_criteria_living_area_unit: "sqm", contact_criteria_suburbs: "Melbourne",
+    contact_notes: "Inspected 123 Sample St and showed interest", contact_note_created_date: "01/06/2017", contact_note_team_member: "Daryl Dixon" };
+  const aughtie = { property_identifier: "tv448drb", property_unit_number: "33", property_street_number: "31-33", property_street_name: "Aughtie Drive", property_suburb: "Albert Park",
+    property_state: "VIC", property_postcode: "3206", property_country: "Australia", property_sale_method: "Sale", property_category: "Residential", property_type: "Unit",
+    property_timeline_status: "Prospect", property_bedrooms: "4", property_bathrooms: "3", property_toilets: "3", property_total_rooms: "7", property_garages: "2",
+    property_council_name: "Whitehorse", property_council_zoning: "Commercial 1", property_lot_number: "109", property_title_number: "5764/238", property_search_price: "560000",
+    property_modified_date: "20/01/2017", property_team_member_1: "Daryl Dixon", property_pipeline_rating: "A", property_current_price: "620000", property_last_listed_date: "01/03/2015",
+    property_last_listed_price: "540000", property_last_listed_by_agency: "Real Estate Group", property_last_listed_by_agent: "John Doe", property_last_contract_date: "10/04/2015",
+    property_last_sold_date: "20/05/2015", property_last_sold_price: "555000", property_last_leased_agency: "Real Estate Group", property_last_rent_pw: "480" };
+  const barkly = { property_identifier: "csl23s1u", property_street_number: "230-298", property_street_name: "Barkly Street", property_suburb: "East Melbourne", property_state: "VIC",
+    property_postcode: "3002", property_country: "Australia", property_sale_method: "Sale", property_category: "Residential", property_type: "Vacant Land", property_timeline_status: "Appraisal",
+    property_open_parking_spaces: "2", property_land_size_m2: "2190", listing_land_size_system: "sqm", property_year_built: "2010", property_council_name: "Boroondara", property_council_zoning: "Mixed",
+    property_lot_number: "145", property_title_number: "5876/911", property_search_price: "630000", property_rent_per_week: "350", property_is_occupied_by_owner: "False",
+    property_modified_date: "24/03/2017", property_team_member_1: "William Bailey", property_team_member_2: "Daryl Dixon", property_appraisal_date: "22/04/2017", property_appraisal_source: "Past Client",
+    property_pipeline_rating: "B", property_vendor_price: "$650,000", property_estimated_commission: "2", property_notes: "Beautiful gardens", property_note_created_date: "01/03/2018",
+    property_note_team_member: "Saul Hudson" };
+  return [
+    Object.assign({}, george, aughtie, { contact_sale_type: "seller", zenu_solicitor_id: "800241",
+      task_identifier: "t7k2m9qa", task_subject: "Call George about the Aughtie Drive unit", task_notes: "Follow up after his inspection", task_status: "Active", task_date_due: "08/06/2017 09:00", task_team_member_1: "Daryl Dixon",
+      enquiry_identifier: "e4p8w1zc", enquiry_notes: "Asked for the contract of sale", enquiry_status: "Completed", enquiry_source: "realestate.com.au", enquiry_date_created: "10/05/2017 14:30", enquiry_team_member_1: "Daryl Dixon",
+      inspection_identifier: "i9d3h6vr", inspection_is_private: "True", inspection_start_date: "01/06/2017 10:00", inspection_notes: "Liked the kitchen, wants a second look", inspection_is_interested: "Yes",
+      inspection_feedback_price: "580000", inspection_team_member_1: "Daryl Dixon" }),
+    { contact_identifier: "qoiznskb", contact_title: "Mrs", contact_first_name: "Scarlett", contact_surname: "Johansson", contact_name_on_letters: "Scarlett Johansson", contact_legal_name: "Scarlett Johansson",
+      contact_type: "Vendor", contact_email_address: "scarlett.johansson@zenu.com.au", contact_mobile: "0430 111 111", contact_unsubscribe_from_marketing: "True", contact_rating: "Warm",
+      contact_enquiry_source: "Referral", contact_team_member_1: "Saul Hudson", contact_sale_type: "purchaser", zenu_solicitor_id: "800241",
+      property_identifier: "utiay9wr", property_street_number: "1", property_street_name: "Convention Centre Place", property_building_name: "Melbourne Convention and Exhibition Centre",
+      property_suburb: "Southbank", property_state: "VIC", property_postcode: "3006", property_country: "Australia", property_sale_method: "Sale", property_category: "Residential", property_type: "House",
+      property_timeline_status: "Settled", property_bedrooms: "5", property_bathrooms: "3", property_toilets: "3", property_total_rooms: "9", property_garages: "3", property_carports: "2",
+      property_living_area_m2: "1000", property_year_built: "1974", property_search_price: "700000", property_modified_date: "15/02/2017", property_team_member_1: "Saul Hudson",
+      property_contract_date: "22/03/2017", property_unconditional_date: "30/03/2017", property_settlement_date: "01/06/2017", property_sold_price: "740000", property_sale_gross_commission: "14800",
+      property_sale_team_member: "Daryl Dixon", property_sale_team_member_role: "Seller", property_sale_team_member_recognition_percentage: "100", property_sale_team_member_recognition_amount: "2000",
+      property_notes: "Sold for a great price!", property_note_created_date: "01/06/2017", property_note_team_member: "Daryl Dixon" },
+    Object.assign({ contact_identifier: "qoiznskb", contact_sale_type: "seller" }, barkly),
+    { contact_identifier: "acme_imports", contact_is_company: "True", contact_company_name: "ACME Imports", contact_tags: "Dodgy", contact_mailing_address_line1: "110-160 Spring Street",
+      contact_mailing_address_line2: "Suite 5", contact_mailing_address_suburb: "East Melbourne", contact_mailing_address_state: "VIC", contact_mailing_address_postcode: "3002",
+      contact_mailing_address_country: "Australia", contact_team_member_1: "Daryl Dixon" },
+    { contact_identifier: "acme_sam", contact_first_name: "Sam", contact_surname: "Taylor", zenu_company_id: "acme_imports", contact_company_position: "Office Manager", contact_type: "Supplier",
+      contact_email_address: "sam.taylor@acme.example", contact_team_member_1: "Daryl Dixon" },
+    { contact_identifier: "c6miiapp", zenu_contact_id: "1017300", contact_date_modified: "update", contact_rating: "Cold", contact_type: "Landlord", contact_tags: "High Roller, Millionaire",
+      contact_mobile: "0440 222 222", contact_mailing_address_line2: "delete", contact_notes: "Will be in the market in six months after renovations are complete",
+      contact_note_created_date: "01/06/2017", contact_note_team_member: "Saul Hudson", contact_sale_type: "seller", property_identifier: "qmakeh73", zenu_property_id: "359521",
+      property_pipeline_rating: "A", property_settlement_date: "30/08/2017", property_sale_gross_commission: "9500", property_sale_team_member: "Daryl Dixon", property_sale_team_member_role: "Lister",
+      property_sale_team_member_recognition_percentage: "50", property_sale_team_member_recognition_amount: "4750", property_notes: "Vendor wants to settle after spring",
+      property_note_created_date: "15/06/2017", property_note_team_member: "Daryl Dixon" },
+    { contact_identifier: "bmhrpf3j", zenu_contact_id: "800241", zenu_company_id: "acme_imports" },
+    { contact_identifier: "x277957", zenu_contact_id: "277957", contact_sale_type: "purchaser", property_identifier: "qmakeh73", zenu_property_id: "359521" },
+    { contact_identifier: "x277957", zenu_contact_id: "277957", property_identifier: "csl23s1u",
+      inspection_identifier: "i2b7n4kx", inspection_is_private: "False", inspection_start_date: "29/04/2017 11:00", inspection_end_date: "29/04/2017 11:30", inspection_is_interested: "Maybe", inspection_team_member_1: "Saul Hudson" },
+    { contact_identifier: "x277957", zenu_contact_id: "277957", property_identifier: "tv448drb",
+      offer_identifier: "o5s1j8fy", offer_price: "620000", offer_terms: "Subject to finance", offer_date: "02/05/2017 16:00", offer_team_member_1: "Saul Hudson" },
+  ];
+})();
 
 $("jiFiles").addEventListener("change", (e) => { jiAddFiles(e.target.files); e.target.value = ""; });
 const jiDrop = $("jiDrop");
@@ -1839,6 +1900,7 @@ function mjRender() {
       <div class="field"><label class="code" for="mjOffice">ZENU OFFICE ID</label><input type="number" id="mjOffice" min="1" step="1" placeholder="e.g. 1234" value="${esc(office)}"${MJ.busy ? " disabled" : ""}></div>
       <span class="small" style="margin:0">${fmt(MJ.pick.size)} file${MJ.pick.size === 1 ? "" : "s"} ticked</span>
       <div class="grow"><button class="btn primary" id="mjRun" type="button"${MJ.busy || !MJ.pick.size ? " disabled" : ""}>Convert to JSON</button></div></div>
+    <p class="small" style="margin:10px 0 0"><strong>REA matching:</strong> ${JI.rea || JI.cids ? jiReaSummary() : "not used"} <button class="btn tiny" type="button" id="mjReaSet">${JI.rea || JI.cids ? "Change" : "Set up"} on the JSON Import tab</button></p>
     <div class="statusline" id="mjProg" style="margin:8px 0 0"></div>
     ${r.saved.length ? `<span class="label section-k">Saved in the job's JSON Import folder</span><div class="pchips">${r.saved.map((s) => `<span class="chip">${esc(s.file)} · ${s.size_mb} MB · ${esc(s.modified)}</span>`).join("")}</div>
       <div class="row-btns" style="margin-top:8px"><button class="btn tiny" type="button" id="mjOpenFolder">Open JSON Import folder</button></div>` : ""}
@@ -1872,7 +1934,7 @@ async function mjRun() {
     if (MJ.job !== job) return;
     mjProgress("Converting and checking against the schema…"); await mjTick();
     const client = (M.last && M.last.job_id === job && M.last.client) || MJ.src.client || "";
-    resetJsonImport();
+    resetJsonImport(true);
     JI.files = out; JI.job = { job, client, source };
     $("jiOffice").value = office; $("jiClient").value = client;
     jiRenderFiles(); jiReady();
@@ -1930,21 +1992,147 @@ document.addEventListener("change", (e) => {
   if (t.id === "mjChanged") mjOpen(t.checked ? "changed" : "original").catch((err) => mjErr(err.message));
 });
 
+// ---------------- REA matching for the JSON import (Agentbox) ----------------
+// Property ids with no Appr_ / Pr_ are the old Agentbox listings: REA matching gives their Zenu listing (REA ID). The Contact
+// ID map (source_contact_id -> contact_id) gives the Zenu id of each contact that was imported. Both are optional.
+const jiNormKey = (v) => { let k = String(v ?? "").trim().toLowerCase(); if (/^\d+\.0+$/.test(k)) k = k.replace(/\.0+$/, ""); return k; };
+/** matched: [{listingId, reaId, check}], settled: [{listingId, date}] -> the converter's maps */
+function jiReaBuild(matched, settled, source) {
+  const listings = new Map();
+  let bad = 0, different = 0;
+  for (const m of matched) {
+    const k = jiNormKey(m.listingId), id = Number(String(m.reaId ?? "").trim());
+    if (!k) continue;
+    if (!Number.isInteger(id) || id < 1) { bad++; continue; }
+    if (listings.has(k)) continue;
+    const diff = /different/i.test(String(m.check || ""));
+    if (diff) different++;
+    listings.set(k, { id, different: diff });
+  }
+  const st = new Map();
+  for (const x of settled) { const k = jiNormKey(x.listingId); if (k && !st.has(k)) st.set(k, { label: String(x.listingId ?? "").trim().replace(/\.0+$/, ""), date: String(x.date ?? "").trim() }); }
+  if (!listings.size) throw new Error("No matched listings found (expected the REA ID and <client> Listing ID columns of Matched_By SourceID).");
+  return { source, listings, settled: st, badIds: bad, different };
+}
+function jiCidBuild(pairs, source) {
+  const map = new Map();
+  for (const [a, b] of pairs) { const k = jiNormKey(a), z = Number(String(b ?? "").trim()); if (k && Number.isInteger(z) && z > 0 && !map.has(k)) map.set(k, z); }
+  if (!map.size) throw new Error("No contact ids found (expected source_contact_id and contact_id columns).");
+  return { source, map };
+}
+/** grid (first row = header) -> row objects; column lookup ignoring case and spaces */
+function jiGridObjects(grid) {
+  const h = (grid[0] || []).map((c) => String(c ?? "").trim());
+  return { header: h, rows: grid.slice(1).filter((r) => r.some((c) => String(c ?? "").trim())).map((r) => Object.fromEntries(h.map((c, i) => [c, r[i] ?? ""]))) };
+}
+const jiCol = (header, re) => header.find((c) => re.test(c.toLowerCase().replace(/[\s_]+/g, " ").trim()));
+function jiReaFromTab() {
+  const r = RM.result;
+  if (!r) throw new Error("Run the REA Matching tab first (Agentbox), or load the saved matching results workbook.");
+  if (r.crm !== "agentbox") throw new Error("REA matching in the JSON import is for Agentbox for now. Switch the REA Matching tab to Agentbox and run it.");
+  const lid = `${r.client} Listing ID`;
+  JI.rea = jiReaBuild(r.matched.map((m) => ({ listingId: m[lid], reaId: m["REA ID"], check: m["Address Check"] })),
+    r.settled.map((m) => ({ listingId: m[lid], date: m["Settled Date"] })), `REA Matching tab (${r.client})`);
+  const cf = RM.files.contacts && RM.files.contacts.frame;
+  if (cf) {
+    const G = (row, col) => { const c = cf.columns.find((x) => String(x).trim().toLowerCase().replace(/[\s-]+/g, "_") === col); return c === undefined ? "" : row[c]; };
+    JI.cids = jiCidBuild(cf.rows.map((row) => [G(row, "source_contact_id"), G(row, "contact_id")]), "Contact ID file on the REA Matching tab");
+  }
+}
+async function jiReaFromFile(file) {
+  const sheets = typedSheets(file.name, new Uint8Array(await file.arrayBuffer())).filter((x) => x.grid.length).map((x) => ({ name: x.sheet, ...jiGridObjects(x.grid.map((r) => r.map(jiCell))) }));
+  const isMatched = (x) => jiCol(x.header, /^rea id$/) && jiCol(x.header, /^(?!rea ).+ listing id$/) && !jiCol(x.header, /^settled date$/);
+  const m = sheets.find((x) => /matched/i.test(x.name) && isMatched(x)) || sheets.find(isMatched);
+  if (!m) throw new Error(`${file.name}: no Matched_By SourceID sheet (REA ID and <client> Listing ID columns).`);
+  const mL = jiCol(m.header, /^(?!rea ).+ listing id$/), mR = jiCol(m.header, /^rea id$/), mC = jiCol(m.header, /^address check$/);
+  const s = sheets.find((x) => jiCol(x.header, /^settled date$/) && jiCol(x.header, /^(?!rea ).+ listing id$/));
+  const sL = s && jiCol(s.header, /^(?!rea ).+ listing id$/), sD = s && jiCol(s.header, /^settled date$/);
+  JI.rea = jiReaBuild(m.rows.map((r) => ({ listingId: r[mL], reaId: r[mR], check: mC ? r[mC] : "" })), s ? s.rows.map((r) => ({ listingId: r[sL], date: r[sD] })) : [], file.name);
+  const c = sheets.find((x) => jiCol(x.header, /^source contact id$/) && jiCol(x.header, /^contact id$/));
+  if (c && !JI.cids) JI.cids = jiCidBuild(c.rows.map((r) => [r[jiCol(c.header, /^source contact id$/)], r[jiCol(c.header, /^contact id$/)]]), `${file.name} (Contact ID sheet)`);
+}
+async function jiCidFromFile(file) {
+  const sheets = typedSheets(file.name, new Uint8Array(await file.arrayBuffer())).filter((x) => x.grid.length).map((x) => jiGridObjects(x.grid.map((r) => r.map(jiCell))));
+  const c = sheets.find((x) => jiCol(x.header, /^source contact id$/) && jiCol(x.header, /^contact id$/));
+  if (!c) throw new Error(`${file.name}: no source_contact_id and contact_id columns.`);
+  JI.cids = jiCidBuild(c.rows.map((r) => [r[jiCol(c.header, /^source contact id$/)], r[jiCol(c.header, /^contact id$/)]]), file.name);
+}
+function jiReaSummary() {
+  const parts = [];
+  if (JI.rea) parts.push(`${fmt(JI.rea.listings.size)} matched listings${JI.rea.different ? ` (${fmt(JI.rea.different)} with a different address)` : ""} · ${fmt(JI.rea.settled.size)} sold to settled · from ${JI.rea.source}`);
+  if (JI.cids) parts.push(`Contact ID map: ${fmt(JI.cids.map.size)} imported contacts · from ${JI.cids.source}`);
+  return parts.join("<br>");
+}
+function jiReaRender() {
+  const el = $("jiReaInfo");
+  if (el) el.innerHTML = JI.rea || JI.cids ? jiReaSummary() : "Not used. The conversion works as before.";
+  if ($("jiReaClear")) $("jiReaClear").hidden = !(JI.rea || JI.cids);
+  if (typeof MJ !== "undefined" && MJ.src && !MJ.busy) mjRender();
+}
+/** The converter's REA option, or null */
+function jiReaOpts() {
+  if (!JI.rea && !JI.cids) return null;
+  return { listings: JI.rea ? JI.rea.listings : null, settled: JI.rea ? JI.rea.settled : null, contacts: JI.cids ? JI.cids.map : null };
+}
+async function jiReaAction(fn) {
+  try { await fn(); jiMsg(""); } catch (e) { jiMsg(e.message || String(e)); }
+  jiReaRender();
+}
+$("jiReaFile").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) jiReaAction(() => jiReaFromFile(f)); });
+$("jiCidFile").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) jiReaAction(() => jiCidFromFile(f)); });
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (t.closest("#jiReaTab")) jiReaAction(jiReaFromTab);
+  else if (t.closest("#jiReaClear")) jiReaAction(() => { JI.rea = null; JI.cids = null; });
+  else if (t.closest("#mjReaSet")) { showView("json-import"); $("jiRea").scrollIntoView({ block: "center" }); }
+});
+
+// ---------------- an exported import.json + REA matching ----------------
+function jiJsonRender() {
+  const j = JI.jsonIn;
+  $("jiJsonInfo").innerHTML = j ? `◆ ${esc(j.name)} · office ${esc(j.doc.office_id)} · ${fmt(((j.doc.contacts || {}).create || []).length + ((j.doc.contacts || {}).update || []).length)} contacts · ${fmt(((j.doc.listings || {}).create || []).length + ((j.doc.listings || {}).update || []).length)} listings` : "No JSON loaded.";
+  $("jiApply").disabled = !j;
+}
+async function jiJsonLoad(file) {
+  let doc;
+  try { doc = JSON.parse(await file.text()); } catch (e) { throw new Error(`${file.name} isn't valid JSON: ${e.message}`); }
+  if (!doc || typeof doc !== "object" || !Number.isInteger(doc.office_id)) throw new Error(`${file.name} has no office_id: it isn't an import.json.`);
+  JI.jsonIn = { doc, name: file.name };
+  jiJsonRender();
+}
+function jiApplyJson() {
+  const j = JI.jsonIn;
+  if (!j) throw new Error("Load an exported import.json first.");
+  if (!JI.rea) jiMsg("No REA matching loaded: only the default staff name and the key-name upgrade are applied.");
+  else jiMsg("");
+  const res = JX.applyRea(j.doc, { rea: jiReaOpts(), defaultStaff: $("jiStaff").value.trim(), name: j.name });
+  res.fromJson = j.name;
+  res.client = $("jiClient").value.trim();
+  res.filename = j.name.replace(/(_rea)?\.json$/i, "") + "_rea.json";
+  res.text = JSON.stringify(res.doc, null, 2);
+  JI.result = res; JI.job = null;
+  jiRenderResult();
+  $("jiResult").scrollIntoView({ block: "start" });
+  return res;
+}
+$("jiJsonFile").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) jiJsonLoad(f).then(() => jiMsg("")).catch((err) => jiMsg(err.message)); });
+document.addEventListener("click", (e) => { if (e.target.closest("#jiApply")) { try { jiApplyJson(); } catch (err) { jiMsg(err.message || String(err)); } } });
+
 // ---------------- CRM preview (simulation of where the import.json lands) ----------------
 const CP = { view: null };
 function cpMsg(t) { const e = $("cpErr"); e.hidden = !t; e.textContent = t || ""; }
 function cpView() { if (!CP.view && window.DarisCrmPreview) CP.view = DarisCrmPreview.create($("cpHost")); return CP.view; }
-function cpShow(doc, label) {
+function cpShow(doc, label, extra) {
   const v = cpView();
   if (!v) throw new Error("The CRM preview didn't load. Reload DARVIS.");
   if (!doc || typeof doc !== "object" || (!doc.contacts && !doc.listings)) throw new Error("That JSON has no contacts or listings to show.");
   cpMsg("");
-  v.load(doc, label);
+  v.load(doc, label, extra);
   showView("crm-preview");
 }
 function cpUseResult() {
   if (!JI.result) throw new Error("Nothing converted yet: convert files on the JSON Import tab first (or load an import .json here).");
-  cpShow(JI.result.doc, JI.result.filename);
+  cpShow(JI.result.doc, JI.result.filename, JI.result.stats.rea ? { reaIds: new Set(JI.result.stats.rea.zenuIds) } : null);
   $("cpInfo").textContent = `From the JSON Import result · schema check ${JI.result.check.ok ? "PASS" : JI.result.check.total + " errors"}`;
 }
 async function cpLoadFile(file) {
