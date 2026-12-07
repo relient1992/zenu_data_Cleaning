@@ -674,6 +674,7 @@
     "ZENU_COMPANY_ID",
     "CONTACT_NOTES",
     "Contact Name",
+    "Invalid Numbers",
   ];
   const TRUE_WORDS = new Set(["true", "1", "yes", "y"]);
   const FALSE_WORDS = new Set(["false", "0", "no", "n"]);
@@ -1053,6 +1054,8 @@
           CONTACT_SALE_TYPE: col.sale_type[i].trim(),
           ZENU_SOLICITOR_ID: col.solicitor_id[i].trim(),
           ZENU_COMPANY_ID: col.company_id[i].trim(),
+          // mobile / home / work / fax values the phone rules couldn't use, labelled (also kept in CONTACT_NOTES)
+          "Invalid Numbers": b === 0 ? d.AA : "",
         };
         const full = {};
         SUMMARY_COLUMNS.forEach((c) => (full[c] = c in row ? row[c] : ""));

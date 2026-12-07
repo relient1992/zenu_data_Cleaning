@@ -1554,7 +1554,8 @@ class AgentboxProcessor:
             if note_col:
                 zenu_output = zenu_output.dropna(subset=[note_col])
                 
-        if group_name in ["Appraisal", "Prospect", "Appraisal Owners", "Prospect Owners", "Listing Vendor", "Listing Buyer", "Enquiry", "Inspection"]:
+        # Enquiries only need the contact: a general or project enquiry with no listing is still imported (no property)
+        if group_name in ["Appraisal", "Prospect", "Appraisal Owners", "Prospect Owners", "Listing Vendor", "Listing Buyer", "Inspection"]:
             if 'property_identifier' in zenu_output.columns:
                 zenu_output = zenu_output.dropna(subset=['property_identifier'])
                 
