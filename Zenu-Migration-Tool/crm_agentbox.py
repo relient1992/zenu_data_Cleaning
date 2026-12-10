@@ -1302,6 +1302,22 @@ class AgentboxProcessor:
                         zenu_output[target_field] = pd.NA
                     continue
 
+                elif target_field == "property_vendor_price":
+                    # Vendor price = appraisal_price (appraisal_price_from / _to are no longer used).
+                    # Whole number as text; 0 or no value is left blank.
+                    src = 'appraisal_price' if 'appraisal_price' in base_df.columns else (
+                        str(sources[0].get("field")).strip().lower() if sources else None)
+                    if src and src in base_df.columns:
+                        v = base_df[src].astype(str).str.strip().str.replace(r'\.0+$', '', regex=True)
+                        zenu_output[target_field] = v.where(~v.str.lower().isin(['', '0', 'nan', 'none', 'null', '<na>']), pd.NA)
+                    else:
+                        zenu_output[target_field] = pd.NA
+                    continue
+
+                elif target_field == "property_search_price":
+                    # No longer mapped for Agentbox appraisals (appraisal_price_from dropped).
+                    continue
+
                 elif target_field == "property_timeline_status":
                     # Comes from listing_appraisal.csv itself. The generic lookup
                     # fallback further down only covers property.csv, so without
