@@ -1415,6 +1415,32 @@ class AgentboxProcessor:
                         val_from = pd.to_numeric(base_df.get(sources[1].get("field")), errors='coerce')
                         zenu_output[target_field] = val_to.fillna(val_from)
                     continue
+                elif target_field == "contact_criteria_suburbs":
+                    # contact_requirement_suburbs.csv lists the suburbs vertically (one row each): join every suburb of the
+                    # requirement with a comma, in file order, repeats removed. The generic lookup kept only the first one.
+                    lkp = (rule.get("lookupConfig") or [{}])[0]
+                    sub_file = lkp.get("targetFile") or "contact_requirement_suburbs.csv"
+                    key_col = str(lkp.get("matchKey") or "requirement_id").strip().lower()
+                    sub_col = str((lkp.get("extractFields") or ["suburb"])[0]).strip().lower()
+                    s1_col = str(sources[0].get("field")).strip().lower() if sources else key_col
+                    try:
+                        sub_df = pd.read_sql_query(f'SELECT * FROM "{sub_file}"', self.conn)
+                        sub_df.columns = sub_df.columns.str.strip().str.lower()
+                        def join_suburbs(vals):
+                            seen, keep = set(), []
+                            for v in vals:
+                                v = str(v).strip()
+                                if v and v.lower() not in ("nan", "none", "null") and v.lower() not in seen:
+                                    seen.add(v.lower()); keep.append(v)
+                            return ", ".join(keep) if keep else pd.NA
+                        sub_df["_key"] = sub_df[key_col].astype(str).str.replace(r'\.0$', '', regex=True).str.strip()
+                        joined = sub_df.groupby("_key", sort=False)[sub_col].apply(join_suburbs)
+                        keys = base_df.get(s1_col, pd.Series(dtype=object)).astype(str).str.replace(r'\.0$', '', regex=True).str.strip()
+                        zenu_output[target_field] = keys.map(joined)
+                    except Exception as e:
+                        self.log(f"[{self.job_id}] Warning: could not join criteria suburbs: {e}")
+                        zenu_output[target_field] = pd.NA
+                    continue
                 elif target_field in ["contact_criteria_land_from", "contact_criteria_land_to"]:
                     if len(sources) > 0: zenu_output[target_field] = pd.to_numeric(base_df.get(sources[0].get("field")), errors='coerce').round().astype('Int64')
                     continue
@@ -1513,6 +1539,9 @@ class AgentboxProcessor:
         
         if group_name == "Contact_Notes" and 'note_id' in base_df.columns:
             zenu_output.insert(0, 'source_note_id', base_df['note_id'])
+
+        if group_name == "Contact Requirements" and 'requirement_id' in base_df.columns and 'requirement_id' not in zenu_output.columns:
+            zenu_output.insert(0, 'requirement_id', base_df['requirement_id'])   # for tracking back to contact_requirement.csv
             
         if group_name in ["Prospect Owners", "Appraisal Owners", "Listing Vendor", "Listing Buyer"] and 'role' in base_df.columns:
             zenu_output['source_role'] = base_df['role'].astype(str).str.title()
